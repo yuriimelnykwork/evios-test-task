@@ -39,13 +39,16 @@ export const columns: ColumnDef<UserTableData>[] = [
     ),
   },
   {
-    accessorKey: "is_superuser",
+    accessorKey: "role",
     header: "Role",
-    cell: ({ row }) => (
-      <Badge variant={row.original.is_superuser ? "default" : "secondary"}>
-        {row.original.is_superuser ? "Superuser" : "User"}
-      </Badge>
-    ),
+    cell: ({ row }) => {
+      const role = row.original.role
+      return (
+        <Badge variant={role === "admin" ? "default" : "secondary"}>
+          {role.charAt(0).toUpperCase() + role.slice(1)}
+        </Badge>
+      )
+    },
   },
   {
     accessorKey: "is_active",

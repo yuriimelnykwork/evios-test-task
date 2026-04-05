@@ -465,4 +465,17 @@ export class UtilsService {
             url: '/api/v1/utils/health-check/'
         });
     }
+
+    /**
+     * Get Metrics
+     * Returns basic application metrics. Accessible by admin and manager roles.
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static getMetrics(): CancelablePromise<Record<string, unknown>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/utils/metrics'
+        });
+    }
 }
