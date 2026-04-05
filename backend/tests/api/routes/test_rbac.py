@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
+from sqlmodel import Session
 
 from app.core.config import settings
-
+from tests.utils.user import create_random_user
 
 class TestListUsers:
     """GET /users/ — admin and manager can list, member cannot."""
@@ -128,3 +129,49 @@ class TestOwnProfile:
         )
         assert r.status_code == 200
         assert r.json()["full_name"] == "Updated Name"
+
+class TestUpdateOthersProfile:
+    """Admin can update other users' profiles."""
+
+    def test_admin_can_update_other_users_profile(
+        self,
+        client: TestClient,
+        superuser_token_headers: dict[str, str],
+        db: Session,
+    ) -> None:
+        target = create_random_user(db)
+        r = client.patch(
+            f"{settings.API_V1_STR}/users/{target.id}",
+            headers=superuser_token_headers,
+            json={"full_name": "Updated Name"},
+        )
+        assert r.status_code == 200
+        assert r.json()["full_name"] == "Updated Name"
+
+    def test_manager_cannot_update_other_users_profile(
+        self,
+        client: TestClient,
+        manager_token_headers: dict[str, str],
+        db: Session,
+    ) -> None:
+        target = create_random_user(db)
+        r = client.patch(
+            f"{settings.API_V1_STR}/users/{target.id}",
+            headers=manager_token_headers,
+            json={"full_name": "Updated Name"},
+        )
+        assert r.status_code == 403
+
+    def test_member_cannot_update_other_users_profile(
+        self,
+        client: TestClient,
+        member_token_headers: dict[str, str],
+        db: Session,
+    ) -> None:
+        target = create_random_user(db)
+        r = client.patch(
+            f"{settings.API_V1_STR}/users/{target.id}",
+            headers=member_token_headers,
+            json={"full_name": "Updated Name"},
+        )
+        assert r.status_code == 403
