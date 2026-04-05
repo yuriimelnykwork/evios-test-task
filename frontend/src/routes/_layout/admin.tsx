@@ -8,6 +8,7 @@ import { columns, type UserTableData } from "@/components/Admin/columns"
 import { DataTable } from "@/components/Common/DataTable"
 import PendingUsers from "@/components/Pending/PendingUsers"
 import useAuth from "@/hooks/useAuth"
+import { canCreateUser, canListUsers } from "@/utils/permissions"
 
 function getUsersQueryOptions() {
   return {
@@ -19,19 +20,22 @@ function getUsersQueryOptions() {
 export const Route = createFileRoute("/_layout/admin")({
   component: Admin,
   beforeLoad: async () => {
-    const user = await UsersService.readUserMe()
-    if (!user.is_superuser) {
-      throw redirect({
-        to: "/",
-      })
+    try {
+      const user = await UsersService.readUserMe()
+      if (!canListUsers(user)) {
+        throw redirect({ to: "/forbidden" })
+      }
+    } catch (e) {
+      if (
+        e instanceof Response ||
+        (e as { _isRedirect?: boolean })?._isRedirect
+      )
+        throw e
+      throw redirect({ to: "/forbidden" })
     }
   },
   head: () => ({
-    meta: [
-      {
-        title: "Admin - FastAPI Template",
-      },
-    ],
+    meta: [{ title: "Admin - FastAPI Template" }],
   }),
 })
 
@@ -56,6 +60,8 @@ function UsersTable() {
 }
 
 function Admin() {
+  const { user: currentUser } = useAuth()
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -65,7 +71,7 @@ function Admin() {
             Manage user accounts and permissions
           </p>
         </div>
-        <AddUser />
+        {currentUser && canCreateUser(currentUser) && <AddUser />}
       </div>
       <UsersTable />
     </div>
