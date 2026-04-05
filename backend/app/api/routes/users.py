@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from sqlmodel import col, delete, func, select
 
 from app import crud
@@ -11,6 +11,7 @@ from app.api.deps import (
     ManagerOrAdmin,
     SessionDep,
 )
+from app.core.access_log import log_authorization_denied
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
 from app.models import (
@@ -132,11 +133,20 @@ def read_user_me(current_user: CurrentUser) -> Any:
 
 
 @router.delete("/me", response_model=Message)
-def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
+def delete_user_me(
+    request: Request, session: SessionDep, current_user: CurrentUser
+) -> Any:
     """
     Delete own user.
     """
     if current_user.role == UserRole.ADMIN:
+        log_authorization_denied(
+            user=current_user,
+            path=request.url.path,
+            method=request.method,
+            reason="admin_self_delete_forbidden",
+            detail="Admins are not allowed to delete themselves",
+        )
         raise HTTPException(
             status_code=403, detail="Admins are not allowed to delete themselves"
         )
@@ -163,7 +173,10 @@ def register_user(session: SessionDep, user_in: UserRegister) -> Any:
 
 @router.get("/{user_id}", response_model=UserPublic)
 def read_user_by_id(
-    user_id: uuid.UUID, session: SessionDep, current_user: CurrentUser
+    request: Request,
+    user_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
 ) -> Any:
     """
     Get a specific user by id.
@@ -172,6 +185,15 @@ def read_user_by_id(
     if user == current_user:
         return user
     if current_user.role not in (UserRole.ADMIN, UserRole.MANAGER):
+        log_authorization_denied(
+            user=current_user,
+            path=request.url.path,
+            method=request.method,
+            reason="view_other_user_forbidden",
+            detail="The user doesn't have enough privileges",
+            resource=f"user:{user_id}",
+            required_roles=[UserRole.ADMIN.value, UserRole.MANAGER.value],
+        )
         raise HTTPException(
             status_code=403,
             detail="The user doesn't have enough privileges",
@@ -215,7 +237,10 @@ def update_user(
 
 @router.delete("/{user_id}")
 def delete_user(
-    session: SessionDep, current_user: AdminUser, user_id: uuid.UUID
+    request: Request,
+    session: SessionDep,
+    current_user: AdminUser,
+    user_id: uuid.UUID,
 ) -> Message:
     """
     Delete a user.
@@ -224,6 +249,14 @@ def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user == current_user:
+        log_authorization_denied(
+            user=current_user,
+            path=request.url.path,
+            method=request.method,
+            reason="admin_self_delete_forbidden",
+            detail="Admins are not allowed to delete themselves",
+            resource=f"user:{user_id}",
+        )
         raise HTTPException(
             status_code=403, detail="Admins are not allowed to delete themselves"
         )

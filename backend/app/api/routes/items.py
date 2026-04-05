@@ -1,10 +1,11 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
+from app.core.access_log import log_authorization_denied
 from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message, UserRole
 
 router = APIRouter(prefix="/items", tags=["items"])
@@ -46,7 +47,12 @@ def read_items(
 
 
 @router.get("/{id}", response_model=ItemPublic)
-def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Any:
+def read_item(
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    id: uuid.UUID,
+) -> Any:
     """
     Get item by ID.
     """
@@ -54,6 +60,14 @@ def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> 
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if current_user.role != UserRole.ADMIN and (item.owner_id != current_user.id):
+        log_authorization_denied(
+            user=current_user,
+            path=request.url.path,
+            method=request.method,
+            reason="item_not_owner",
+            detail="Not enough permissions",
+            resource=f"item:{id}",
+        )
         raise HTTPException(status_code=403, detail="Not enough permissions")
     return item
 
@@ -75,6 +89,7 @@ def create_item(
 @router.put("/{id}", response_model=ItemPublic)
 def update_item(
     *,
+    request: Request,
     session: SessionDep,
     current_user: CurrentUser,
     id: uuid.UUID,
@@ -87,6 +102,14 @@ def update_item(
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if current_user.role != UserRole.ADMIN and (item.owner_id != current_user.id):
+        log_authorization_denied(
+            user=current_user,
+            path=request.url.path,
+            method=request.method,
+            reason="item_not_owner",
+            detail="Not enough permissions",
+            resource=f"item:{id}",
+        )
         raise HTTPException(status_code=403, detail="Not enough permissions")
     update_dict = item_in.model_dump(exclude_unset=True)
     item.sqlmodel_update(update_dict)
@@ -98,7 +121,10 @@ def update_item(
 
 @router.delete("/{id}")
 def delete_item(
-    session: SessionDep, current_user: CurrentUser, id: uuid.UUID
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    id: uuid.UUID,
 ) -> Message:
     """
     Delete an item.
@@ -107,6 +133,14 @@ def delete_item(
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if current_user.role != UserRole.ADMIN and (item.owner_id != current_user.id):
+        log_authorization_denied(
+            user=current_user,
+            path=request.url.path,
+            method=request.method,
+            reason="item_not_owner",
+            detail="Not enough permissions",
+            resource=f"item:{id}",
+        )
         raise HTTPException(status_code=403, detail="Not enough permissions")
     session.delete(item)
     session.commit()
