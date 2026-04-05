@@ -7,6 +7,7 @@ Implemented RBAC on top of the full-stack-fastapi-template. Backend and frontend
 **Backend**:
 - Added `UserRole` enum (`admin`, `manager`, `member`) to the `User` model with `member` as default
 - `require_role()` dependency factory in `deps.py` with typed aliases `AdminUser` and `ManagerOrAdmin`
+- Added structured JSON logging for access denials and invalid authentication
 - All sensitive endpoints protected: list users, create user, update/delete any user, view metrics
 - Alembic migration for the `role` column
 - 5 test classes covering allowed and denied scenarios for every protected action
