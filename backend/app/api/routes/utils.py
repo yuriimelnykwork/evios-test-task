@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic.networks import EmailStr
+from sqlmodel import func, select
 
-from app.api.deps import get_current_active_superuser
-from app.models import Message
+from app.api.deps import AdminUser, ManagerOrAdmin, SessionDep
+from app.models import Item, Message, User, UserRole
 from app.utils import generate_test_email, send_email
 
 router = APIRouter(prefix="/utils", tags=["utils"])
@@ -10,10 +11,9 @@ router = APIRouter(prefix="/utils", tags=["utils"])
 
 @router.post(
     "/test-email/",
-    dependencies=[Depends(get_current_active_superuser)],
     status_code=201,
 )
-def test_email(email_to: EmailStr) -> Message:
+def test_email(email_to: EmailStr, current_user: AdminUser) -> Message:
     """
     Test emails.
     """
@@ -29,3 +29,21 @@ def test_email(email_to: EmailStr) -> Message:
 @router.get("/health-check/")
 async def health_check() -> bool:
     return True
+
+
+@router.get("/metrics", response_model=dict)
+def get_metrics(session: SessionDep, current_user: ManagerOrAdmin) -> dict:
+    """Basic application metrics."""
+    total_users = session.exec(select(func.count()).select_from(User)).one()
+    total_items = session.exec(select(func.count()).select_from(Item)).one()
+    users_by_role = {
+        role.value: session.exec(
+            select(func.count()).select_from(User).where(User.role == role)
+        ).one()
+        for role in UserRole
+    }
+    return {
+        "total_users": total_users,
+        "total_items": total_items,
+        "users_by_role": users_by_role,
+    }
