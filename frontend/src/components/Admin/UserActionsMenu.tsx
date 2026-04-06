@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import useAuth from "@/hooks/useAuth"
-import { canUpdateAnyProfile } from "@/utils/permissions"
+import { canDeleteUser, canUpdateAnyProfile } from "@/utils/permissions"
 import DeleteUser from "./DeleteUser"
 import EditUser from "./EditUser"
 
@@ -21,11 +21,10 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
   const [open, setOpen] = useState(false)
   const { user: currentUser } = useAuth()
 
-  if (
-    !currentUser ||
-    user.id === currentUser.id ||
-    !canUpdateAnyProfile(currentUser)
-  ) {
+  const canEdit = currentUser && canUpdateAnyProfile(currentUser)
+  const canDelete = currentUser && canDeleteUser(currentUser)
+
+  if (!currentUser || user.id === currentUser.id || (!canEdit && !canDelete)) {
     return null
   }
 
@@ -37,8 +36,10 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <EditUser user={user} onSuccess={() => setOpen(false)} />
-        <DeleteUser id={user.id} onSuccess={() => setOpen(false)} />
+        {canEdit && <EditUser user={user} onSuccess={() => setOpen(false)} />}
+        {canDelete && (
+          <DeleteUser id={user.id} onSuccess={() => setOpen(false)} />
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -9,3 +9,5 @@ export const canViewMetrics = (user: UserPublic) =>
   user.role === "admin" || user.role === "manager"
 
 export const canUpdateAnyProfile = (user: UserPublic) => user.role === "admin"
+
+export const canDeleteUser = (user: UserPublic) => user.role === "admin"
