@@ -15,6 +15,7 @@ Role-based access control added on top of the [full-stack-fastapi-template](http
 - [Seed Test Data](#seed-test-data)
 - [How to Run Tests](#how-to-run-tests)
 - [Database Migrations](#database-migrations)
+- [Deploy to DigitalOcean (One-Click)](#deploy-to-digitalocean-one-click)
 - [Architecture Decision Records](#architecture-decision-records)
 
 ---
@@ -166,6 +167,86 @@ Example log output:
 ```
 WARNING app.auth: Access denied: user=member@example.com role=member path=/api/v1/users/ method=GET required=['admin', 'manager']
 WARNING app.auth: Login failed: invalid credentials for email=unknown@example.com
+```
+
+---
+
+## Deploy to DigitalOcean (One-Click)
+
+Deploys the full stack (backend + frontend + PostgreSQL) to a DigitalOcean droplet with **zero public ports** — all access is through a Tailscale VPN tunnel.
+
+### Prerequisites
+
+| Tool | Install |
+|------|---------|
+| `doctl` | `brew install doctl` |
+| Tailscale | [tailscale.com/download](https://tailscale.com/download) (must be running on your machine) |
+| DigitalOcean API token | [cloud.digitalocean.com/account/api/tokens](https://cloud.digitalocean.com/account/api/tokens) |
+| Tailscale auth key | [login.tailscale.com/admin/settings/keys](https://login.tailscale.com/admin/settings/keys) — create a **reusable** key |
+
+### Steps
+
+```bash
+# 1. Configure credentials
+cd infra/deploy
+cp .env.deploy.example .env.deploy
+# Edit .env.deploy — set DO_TOKEN and TS_AUTH_KEY
+
+# 2. Deploy (creates droplet, builds images, starts everything)
+./deploy.sh
+
+# 3. Wait ~5-10 minutes for build to finish, then open:
+#    App:       http://<tailscale-ip>:8080
+#    API docs:  http://<tailscale-ip>:8080/docs
+#    SSH:       ssh root@evios-app
+```
+
+### What the Script Does
+
+1. Creates a DigitalOcean droplet with a cloud-init script (no SSH needed)
+2. Cloud-init installs Docker, Tailscale, clones the repo, builds and starts all containers
+3. Blocks **all inbound ports** (DigitalOcean firewall + UFW)
+4. Disables SSH daemon — access only via Tailscale SSH (`ssh root@evios-app`)
+5. Nginx reverse proxy on port 8080: `/` → frontend, `/api/` → backend
+
+### Architecture
+
+```
+┌──────────────────────────────────────────────────┐
+│  DigitalOcean Droplet (all ports blocked)         │
+│                                                    │
+│  ┌──────────┐  ┌──────────┐  ┌──────────────────┐ │
+│  │ Nginx    │→ │ Frontend │  │ Backend (FastAPI) │ │
+│  │ :8080    │→ │ :80      │  │ :8000             │ │
+│  └──────────┘  └──────────┘  └──────────────────┘ │
+│       │                            │               │
+│       │         ┌──────────────┐   │               │
+│       │         │ PostgreSQL   │←──┘               │
+│       │         │ :5432        │                    │
+│       │         └──────────────┘                    │
+│       │                                            │
+│  ┌────┴────────────────────────────┐               │
+│  │ Tailscale (WireGuard tunnel)    │               │
+│  │ SSH + HTTP access via VPN only  │               │
+│  └─────────────────────────────────┘               │
+└──────────────────────────────────────────────────┘
+         │
+         │  WireGuard tunnel (encrypted)
+         │
+┌────────┴───────────┐
+│ Your machine       │
+│ (Tailscale client) │
+│ http://<ts-ip>:8080│
+└────────────────────┘
+```
+
+### Destroy
+
+```bash
+cd infra/deploy
+./destroy.sh
+# Also remove the machine from Tailscale admin:
+# https://login.tailscale.com/admin/machines
 ```
 
 ---
