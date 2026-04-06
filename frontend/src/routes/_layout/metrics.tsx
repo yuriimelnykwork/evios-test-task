@@ -40,16 +40,10 @@ function MetricCard({ title, value }: { title: string; value: string }) {
 }
 
 function Metrics() {
-  const { data } = useSuspenseQuery({
+  const { data: metrics } = useSuspenseQuery({
     queryKey: ["metrics"],
     queryFn: () => UtilsService.getMetrics(),
   })
-
-  const metrics = data as {
-    total_users: number
-    total_items: number
-    users_by_role: Record<string, number>
-  }
 
   return (
     <div className="flex flex-col gap-6">
