@@ -1,7 +1,10 @@
+import logging
 from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
+
+logger = logging.getLogger("app.auth")
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -31,8 +34,10 @@ def login_access_token(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
+        logger.warning("Login failed: invalid credentials for email=%s", form_data.username)
         raise HTTPException(status_code=400, detail="Incorrect email or password")
     elif not user.is_active:
+        logger.warning("Login failed: inactive user=%s", form_data.username)
         raise HTTPException(status_code=400, detail="Inactive user")
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return Token(

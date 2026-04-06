@@ -1,8 +1,9 @@
+import logging
 from collections.abc import Generator
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
@@ -34,14 +35,17 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
         )
         token_data = TokenPayload(**payload)
     except (InvalidTokenError, ValidationError):
+        logger.warning("Auth failed: invalid or expired token")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Could not validate credentials",
         )
     user = session.get(User, token_data.sub)
     if not user:
+        logger.warning("Auth failed: user not found for token sub=%s", token_data.sub)
         raise HTTPException(status_code=404, detail="User not found")
     if not user.is_active:
+        logger.warning("Auth failed: inactive user=%s", user.email)
         raise HTTPException(status_code=400, detail="Inactive user")
     return user
 
@@ -49,9 +53,20 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+logger = logging.getLogger("app.auth")
+
+
 def require_role(allowed_roles: list[UserRole]):
-    def check_role(current_user: CurrentUser) -> User:
+    def check_role(current_user: CurrentUser, request: Request) -> User:
         if current_user.role not in allowed_roles:
+            logger.warning(
+                "Access denied: user=%s role=%s path=%s method=%s required=%s",
+                current_user.email,
+                current_user.role,
+                request.url.path,
+                request.method,
+                [r.value for r in allowed_roles],
+            )
             raise HTTPException(
                 status_code=403, detail="The user doesn't have enough privileges"
             )
