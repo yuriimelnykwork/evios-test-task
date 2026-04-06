@@ -1,7 +1,10 @@
+import logging
 import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+
+logger = logging.getLogger("app.auth")
 from sqlmodel import col, delete, func, select
 
 from app import crud
@@ -137,6 +140,7 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     Delete own user.
     """
     if current_user.role == UserRole.ADMIN:
+        logger.warning("Admin self-delete blocked: user=%s", current_user.email)
         raise HTTPException(
             status_code=403, detail="Admins are not allowed to delete themselves"
         )
@@ -172,6 +176,10 @@ def read_user_by_id(
     if user == current_user:
         return user
     if current_user.role not in (UserRole.ADMIN, UserRole.MANAGER):
+        logger.warning(
+            "Access denied: user=%s role=%s tried to view user_id=%s",
+            current_user.email, current_user.role, user_id,
+        )
         raise HTTPException(
             status_code=403,
             detail="The user doesn't have enough privileges",
@@ -224,6 +232,7 @@ def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user == current_user:
+        logger.warning("Admin self-delete blocked: user=%s", current_user.email)
         raise HTTPException(
             status_code=403, detail="Admins are not allowed to delete themselves"
         )

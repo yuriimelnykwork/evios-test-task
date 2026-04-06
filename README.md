@@ -153,6 +153,23 @@ docker-compose exec backend alembic upgrade head
 
 ---
 
+## Observability
+
+All denied access attempts are logged via `logging.getLogger("app.auth")` at `WARNING` level. Covered events:
+
+- **Role-based denials** (`deps.py`): user, role, path, method, required roles
+- **Failed logins** (`login.py`): invalid credentials, inactive user
+- **Token failures** (`deps.py`): invalid/expired token, user not found
+- **Inline auth checks** (`users.py`, `items.py`): unauthorized profile view, item access, admin self-delete
+
+Example log output:
+```
+WARNING app.auth: Access denied: user=member@example.com role=member path=/api/v1/users/ method=GET required=['admin', 'manager']
+WARNING app.auth: Login failed: invalid credentials for email=unknown@example.com
+```
+
+---
+
 ## Architecture Decision Records
 
 ### ADR 1: Authorization in Dependencies, Not Middleware

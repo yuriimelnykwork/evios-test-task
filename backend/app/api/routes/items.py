@@ -1,7 +1,12 @@
+import logging
 import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+
+logger = logging.getLogger("app.auth")
+_ITEM_ACCESS_DENIED = "Access denied: user=%s role=%s tried to access item=%s"
+
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
@@ -54,6 +59,9 @@ def read_item(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> 
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if current_user.role != UserRole.ADMIN and (item.owner_id != current_user.id):
+        logger.warning(
+            _ITEM_ACCESS_DENIED, current_user.email, current_user.role, id,
+        )
         raise HTTPException(status_code=403, detail="Not enough permissions")
     return item
 
@@ -87,6 +95,9 @@ def update_item(
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if current_user.role != UserRole.ADMIN and (item.owner_id != current_user.id):
+        logger.warning(
+            _ITEM_ACCESS_DENIED, current_user.email, current_user.role, id,
+        )
         raise HTTPException(status_code=403, detail="Not enough permissions")
     update_dict = item_in.model_dump(exclude_unset=True)
     item.sqlmodel_update(update_dict)
@@ -107,6 +118,9 @@ def delete_item(
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
     if current_user.role != UserRole.ADMIN and (item.owner_id != current_user.id):
+        logger.warning(
+            _ITEM_ACCESS_DENIED, current_user.email, current_user.role, id,
+        )
         raise HTTPException(status_code=403, detail="Not enough permissions")
     session.delete(item)
     session.commit()
